@@ -1,0 +1,1680 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Интерактивное Дерево Навыков (Расширенное)</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        header {
+            background-color: #1a1a1a;
+            width: 100%;
+            padding: 15px;
+            text-align: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            border-bottom: 2px solid #333;
+            z-index: 10;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 24px;
+            color: #ffcc00;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+        }
+
+        .controls {
+            margin-top: 10px;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .btn {
+            background: #2a2a2a;
+            color: #fff;
+            border: 1px solid #555;
+            padding: 8px 16px;
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        .btn:hover {
+            background: #ffcc00;
+            color: #000;
+            border-color: #ffcc00;
+        }
+        .btn.active {
+            background: #e65100;
+            border-color: #ffb74d;
+        }
+        .btn-danger {
+            background: #5f1a1a;
+            border-color: #7f2a2a;
+        }
+        .btn-danger:hover {
+            background: #d32f2f;
+            color: #fff;
+            border-color: #f44336;
+        }
+
+        .container {
+            position: relative;
+            margin: 20px auto;
+            max-width: 95vw;
+            max-height: 85vh;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            border-radius: 4px;
+            overflow: hidden;
+            display: inline-block;
+        }
+
+        #skill-tree-img {
+            display: block;
+            max-width: 100%;
+            height: auto;
+            max-height: 85vh;
+        }
+
+        /* Hitbox overlays */
+        .perk-hitbox {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            cursor: pointer;
+            border-radius: 4px;
+            box-sizing: border-box;
+            transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
+        }
+
+        /* View mode styles */
+        body.mode-view .perk-hitbox:hover {
+            background-color: rgba(255, 204, 0, 0.25);
+            border: 2px solid #ffcc00;
+            box-shadow: 0 0 12px #ffcc00;
+        }
+
+        /* Подсветка выученных навыков в режиме просмотра */
+        body.mode-view .perk-hitbox.learned {
+            background-color: rgba(76, 175, 80, 0.35); /* Полупрозрачный зеленый */
+            border: 2px solid #4caf50;
+            box-shadow: 0 0 14px rgba(76, 175, 80, 0.6);
+        }
+        body.mode-view .perk-hitbox.learned:hover {
+            background-color: rgba(76, 175, 80, 0.5);
+            border: 2px solid #81c784;
+            box-shadow: 0 0 18px rgba(129, 199, 132, 0.8);
+        }
+
+        /* Edit mode styles */
+        body.mode-edit .perk-hitbox {
+            background-color: rgba(244, 67, 54, 0.3);
+            border: 1px dashed #f44336;
+        }
+        body.mode-edit .perk-hitbox:hover {
+            background-color: rgba(244, 67, 54, 0.5);
+            border-style: solid;
+        }
+        body.mode-edit .perk-hitbox.selected {
+            background-color: rgba(33, 150, 243, 0.4);
+            border: 2px solid #2196f3;
+            box-shadow: 0 0 10px #2196f3;
+        }
+
+        /* Resize handle inside hitbox */
+        .resize-handle {
+            display: none;
+            position: absolute;
+            right: -2px;
+            bottom: -2px;
+            width: 10px;
+            height: 10px;
+            background-color: #2196f3;
+            border: 1px solid #fff;
+            border-radius: 2px;
+            cursor: se-resize;
+            z-index: 5;
+        }
+        body.mode-edit .perk-hitbox.selected .resize-handle {
+            display: block;
+        }
+
+        /* Tooltip styling */
+        .tooltip {
+            position: fixed;
+            background: rgba(20, 20, 20, 0.95);
+            color: #fff;
+            padding: 12px 16px;
+            border-radius: 6px;
+            border: 2px solid #ffcc00;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.9);
+            pointer-events: none;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.1s ease, visibility 0.1s ease;
+            max-width: 280px;
+            z-index: 1000;
+        }
+
+        .tooltip.visible {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .tooltip h3 {
+            margin: 0 0 6px 0;
+            color: #ffcc00;
+            font-size: 16px;
+            border-bottom: 1px solid #444;
+            padding-bottom: 4px;
+        }
+
+        .tooltip p {
+            margin: 0;
+            font-size: 13px;
+            color: #ccc;
+            line-height: 1.4;
+        }
+
+        /* Editor sidebar panel */
+        #editor-panel {
+            display: none;
+            position: fixed;
+            top: 90px;
+            right: 20px;
+            bottom: 20px;
+            width: 320px;
+            background: #1e1e1e;
+            border: 1px solid #444;
+            padding: 15px;
+            border-radius: 6px;
+            box-shadow: 0 5px 25px rgba(0,0,0,0.6);
+            z-index: 2000;
+            overflow-y: auto;
+            box-sizing: border-box;
+        }
+        
+        #editor-panel h2 {
+            margin-top: 0;
+            font-size: 18px;
+            color: #ffcc00;
+            border-bottom: 1px solid #333;
+            padding-bottom: 5px;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 12px;
+            color: #aaa;
+            margin-bottom: 4px;
+        }
+        .form-group input, .form-group textarea {
+            width: 100%;
+            background: #101010;
+            border: 1px solid #444;
+            color: #fff;
+            padding: 6px;
+            border-radius: 4px;
+            font-size: 13px;
+            box-sizing: border-box;
+        }
+        .form-group input:focus, .form-group textarea:focus {
+            border-color: #2196f3;
+            outline: none;
+        }
+        
+        .row-inputs {
+            display: flex;
+            gap: 10px;
+        }
+        .row-inputs > div {
+            flex: 1;
+        }
+
+        #json-output {
+            width: 100%;
+            height: 120px;
+            background: #0f0f0f;
+            color: #00ff00;
+            border: 1px solid #333;
+            font-family: monospace;
+            font-size: 11px;
+            resize: vertical;
+            margin-top: 5px;
+        }
+        
+        .hint-box {
+            background: #2a2515;
+            border-left: 3px solid #ffcc00;
+            padding: 8px;
+            font-size: 11px;
+            color: #ddd;
+            margin-bottom: 15px;
+            border-radius: 0 4px 4px 0;
+        }
+        
+        #selected-perk-title {
+            font-weight: bold;
+            color: #2196f3;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body class="mode-view">
+
+    <header>
+        <h1>Интерактивная карта навыков</h1>
+        <div class="controls">
+            <button class="btn active" id="btn-view" onclick="setMode('view')">Режим просмотра</button>
+            <button class="btn" id="btn-edit" onclick="setMode('edit')">Режим калибровки (Редактор)</button>
+            <button class="btn btn-danger" onclick="resetToDefault()">Сбросить всё к исходным</button>
+        </div>
+    </header>
+
+    <div class="container" id="map-container">
+        <img src="perk_tree.jpg" id="skill-tree-img" alt="Дерево Навыков">
+        <div id="hitboxes-layer"></div>
+    </div>
+
+    <!-- Тултип просмотра -->
+    <div class="tooltip" id="custom-tooltip">
+        <h3 id="tooltip-title">Название перка</h3>
+        <p id="tooltip-desc">Описание перка.</p>
+    </div>
+
+    <!-- Боковая панель калибровки -->
+    <div id="editor-panel">
+        <h2>Калибровка и Редактор</h2>
+        <div class="hint-box">
+            <strong>Инструкция:</strong><br>
+            1. Нажмите на любой перк (красный квадрат), чтобы выделить его.<br>
+            2. <strong>Перемещение:</strong> Перетаскивайте перк мышкой за центр.<br>
+            3. <strong>Изменение размера:</strong> Тяните за синий маркер в правом нижнем углу выделенного перка.<br>
+            4. <strong>Текст и точные цифры:</strong> Редактируйте прямо в полях ввода ниже. Все изменения моментально сохраняются в LocalStorage браузера!
+        </div>
+
+        <!-- Форма редактирования выбранного перка -->
+        <div id="perk-editor-form" style="display: none; border: 1px solid #333; padding: 10px; border-radius: 4px; background: #252525; margin-bottom: 15px;">
+            <div id="selected-perk-title">Выбран перк: Отсутствует</div>
+            
+            <div class="form-group">
+                <label>Название перка:</label>
+                <input type="text" id="inp-name" oninput="updateSelectedPerkData()">
+            </div>
+            
+            <div class="form-group">
+                <label>Описание перка:</label>
+                <textarea id="inp-desc" rows="3" oninput="updateSelectedPerkData()"></textarea>
+            </div>
+            
+            <div class="row-inputs form-group">
+                <div>
+                    <label>X (Центр %):</label>
+                    <input type="number" id="inp-x" step="0.05" oninput="updateSelectedPerkData()">
+                </div>
+                <div>
+                    <label>Y (Центр %):</label>
+                    <input type="number" id="inp-y" step="0.05" oninput="updateSelectedPerkData()">
+                </div>
+            </div>
+            
+            <div class="row-inputs form-group">
+                <div>
+                    <label>Ширина (%):</label>
+                    <input type="number" id="inp-w" step="0.05" min="0.5" oninput="updateSelectedPerkData()">
+                </div>
+                <div>
+                    <label>Высота (%):</label>
+                    <input type="number" id="inp-h" step="0.05" min="0.5" oninput="updateSelectedPerkData()">
+                </div>
+            </div>
+        </div>
+        
+        <div id="no-selection-hint" style="text-align: center; color: #888; padding: 15px; border: 1px dashed #444; margin-bottom: 15px;">
+            Кликните по любому перку на карте для редактирования его текста и размеров
+        </div>
+
+        <h3 style="font-size: 14px; margin: 15px 0 5px 0; color: #aaa;">Экспорт обновленного JSON:</h3>
+        <button class="btn" onclick="copyJSONToClipboard()" style="width:100%; margin-bottom:5px; font-size:12px;">Копировать JSON в буфер обмена</button>
+        <textarea id="json-output" readonly onclick="this.select()"></textarea>
+    </div>
+
+    <!-- Исходный JSON бэкап -->
+    <script type="application/json" id="perks-initial-json">
+    {
+  "marksman": [
+    {
+      "id": "m_free_spot",
+      "name": "Free Spot",
+      "x": 12.81,
+      "y": 4.2,
+      "desc": "позволяет рассмотреть прячущуюся цель за Free action вместо Move Action (это касается только целей которые прячутся специально)",
+      "w": 4.81,
+      "h": 4.75
+    },
+    {
+      "id": "m_marksmanship_mastery",
+      "name": "Marksmanship Mastery I",
+      "x": 22.08,
+      "y": 3.57,
+      "desc": "Описание для Marksmanship Mastery I...",
+      "w": 4.48,
+      "h": 4.35
+    },
+    {
+      "id": "m_steady_shot",
+      "name": "Steady Shot +2",
+      "x": 32.7,
+      "y": 4.02,
+      "desc": "Описание для Steady Shot +2...",
+      "w": 4.82,
+      "h": 5.11
+    },
+    {
+      "id": "m_shot_through_cover",
+      "name": "Shot through Cover",
+      "x": 40.64,
+      "y": 3.84,
+      "desc": "Описание для Shot through Cover...",
+      "w": 4.81,
+      "h": 4.76
+    },
+    {
+      "id": "m_swift_on_feet",
+      "name": "Swift on your Feet",
+      "x": 6.3,
+      "y": 12.61,
+      "desc": "Описание для Swift on your Feet...",
+      "w": 4.45,
+      "h": 4.58
+    },
+    {
+      "id": "m_quick_hiding",
+      "name": "Quick Hiding Step",
+      "x": 14.14,
+      "y": 12.71,
+      "desc": "Описание для Quick Hiding Step...",
+      "w": 4.82,
+      "h": 4.75
+    },
+    {
+      "id": "m_incendiary_projectiles",
+      "name": "Incendiary Projectiles",
+      "x": 22.44,
+      "y": 12.8,
+      "desc": "Описание для Incendiary Projectiles...",
+      "w": 4.63,
+      "h": 4.56
+    },
+    {
+      "id": "m_aim_before",
+      "name": "Aim Before Threatened",
+      "x": 32.96,
+      "y": 12.61,
+      "desc": "Описание для Aim Before Threatened...",
+      "w": 4.64,
+      "h": 4.93
+    },
+    {
+      "id": "m_night_hunt",
+      "name": "Night Hunt",
+      "x": 46.17,
+      "y": 11.88,
+      "desc": "позволяет игнорировать штраф наблюдательности и скорости передвижения в темноте.",
+      "w": 4.99,
+      "h": 5.12
+    },
+    {
+      "id": "m_power_shot_i",
+      "name": "Power Shot I",
+      "x": 6.38,
+      "y": 19.84,
+      "desc": "Описание для Power Shot I...",
+      "w": 4.65,
+      "h": 4.56
+    },
+    {
+      "id": "m_prone_guerilla",
+      "name": "Prone Guerilla",
+      "x": 14.06,
+      "y": 19.74,
+      "desc": "Описание для Prone Guerilla...",
+      "w": 4.63,
+      "h": 4.58
+    },
+    {
+      "id": "m_bayonet_fletching",
+      "name": "Bayonet Fletching",
+      "x": 25.03,
+      "y": 19.74,
+      "desc": "Описание для Bayonet Fletching...",
+      "w": 4.63,
+      "h": 4.76
+    },
+    {
+      "id": "m_weapon_aptitude",
+      "name": "Weapon Aptitude",
+      "x": 35.28,
+      "y": 19.74,
+      "desc": "позволяет использовать любые твои оружейные фиты на любом оружии через перетренировку",
+      "w": 4.28,
+      "h": 4.57
+    },
+    {
+      "id": "m_night_vision",
+      "name": "Night Vision",
+      "x": 45.9,
+      "y": 19.93,
+      "desc": "Описание для Night Vision...",
+      "w": 4.81,
+      "h": 4.94
+    },
+    {
+      "id": "m_power_shot_ii",
+      "name": "Power Shot II",
+      "x": 6.3,
+      "y": 29.25,
+      "desc": "Описание для Power Shot II...",
+      "w": 4.45,
+      "h": 4.76
+    },
+    {
+      "id": "m_faster_ability",
+      "name": "Faster Ability Growth",
+      "x": 14.5,
+      "y": 29.53,
+      "desc": "дает 2 вещи: бонус характеристики 4-8-12-16-20 уровня раньше (в момент взятия перка) и способность пересчитывать количество скиллпоинтов на предыдущих уровнях если изменился интеллект",
+      "w": 4.64,
+      "h": 4.99
+    },
+    {
+      "id": "m_keen_critical",
+      "name": "Keen Critical",
+      "x": 24.94,
+      "y": 27.51,
+      "desc": "Описание для Keen Critical...",
+      "w": 4.45,
+      "h": 4.95
+    },
+    {
+      "id": "m_improved_range",
+      "name": "Improved Range",
+      "x": 35.46,
+      "y": 27.61,
+      "desc": "Описание для Improved Range...",
+      "w": 4.82,
+      "h": 4.75
+    },
+    {
+      "id": "m_distracting_attack",
+      "name": "Distracting Attack",
+      "x": 45.9,
+      "y": 28.06,
+      "desc": "Описание для Distracting Attack...",
+      "w": 4.81,
+      "h": 5.11
+    },
+    {
+      "id": "m_lone_wolf",
+      "name": "Lone Wolf",
+      "x": 16.91,
+      "y": 37.3,
+      "desc": "позволяет делать реролл одного любого кубика (д4-6-8-10-12-20) раз в раунд, пока рядом с тобой нет союзников в радиусе 20 футов (4 клеток)",
+      "w": 4.46,
+      "h": 4.56
+    },
+    {
+      "id": "m_improved_critical",
+      "name": "Improved Critical Modifier",
+      "x": 24.94,
+      "y": 34.83,
+      "desc": "Описание для Improved Critical Modifier...",
+      "w": 4.45,
+      "h": 4.57
+    },
+    {
+      "id": "m_heavy_weaponry",
+      "name": "Heavy Weaponry",
+      "x": 35.55,
+      "y": 34.65,
+      "desc": "Описание для Heavy Weaponry...",
+      "w": 5,
+      "h": 5.11
+    },
+    {
+      "id": "m_split_focus",
+      "name": "Split Focus",
+      "x": 45.99,
+      "y": 35.92,
+      "desc": "Описание для Split Focus...",
+      "w": 4.26,
+      "h": 4.33
+    },
+    {
+      "id": "m_master_sniper",
+      "name": "Master Sniper",
+      "x": 11.74,
+      "y": 45.61,
+      "desc": "Описание для Master Sniper...",
+      "w": 4.63,
+      "h": 4.76
+    },
+    {
+      "id": "m_fast_aim",
+      "name": "Fast Aim of Opportunity",
+      "x": 22.17,
+      "y": 45.71,
+      "desc": "Описание для Fast Aim of Opportunity...",
+      "w": 4.64,
+      "h": 4.56
+    },
+    {
+      "id": "m_sure_ranged",
+      "name": "Sure ranged Critical",
+      "x": 35.37,
+      "y": 45.43,
+      "desc": "Описание для Sure ranged Critical...",
+      "w": 4.82,
+      "h": 4.57
+    },
+    {
+      "id": "m_ambush",
+      "name": "Ambush",
+      "x": 45.9,
+      "y": 45.43,
+      "desc": "Описание для Ambush...",
+      "w": 4.64,
+      "h": 4.58
+    }
+  ],
+  "magineer": [
+    {
+      "id": "mg_burglar",
+      "name": "Burglar",
+      "x": 64.36,
+      "y": 3.93,
+      "desc": "дает делать Open Lock за мув вместо фулраунд экшена, и Disable Device на две категории быстрее (но не быстрее чем мув)",
+      "w": 4.64,
+      "h": 5.11
+    },
+    {
+      "id": "mg_modular_wand",
+      "name": "Modular Wand",
+      "x": 75.15,
+      "y": 3.84,
+      "desc": "позволяет вставлять палочку в оружие или щит. С этим апгрейдом, пока ты держишь посох, палочка считается надетой в руки, и не надо тратить время на то чтобы достать ее изза пояса. ",
+      "w": 4.99,
+      "h": 5.12
+    },
+    {
+      "id": "mg_faster_ability",
+      "name": "Faster Ability Growth",
+      "x": 90.76,
+      "y": 3.93,
+      "desc": "дает 2 вещи: бонус характеристики 4-8-12-16-20 уровня раньше (в момент взятия перка) и способность пересчитывать количество скиллпоинтов на предыдущих уровнях если изменился интеллект",
+      "w": 4.81,
+      "h": 4.93
+    },
+    {
+      "id": "mg_incendiary_mixtures",
+      "name": "Incendiary Mixtures",
+      "x": 56.33,
+      "y": 12.89,
+      "desc": "позволяет делать алхимический огонь из подручных средств ",
+      "w": 4.99,
+      "h": 5.13
+    },
+    {
+      "id": "mg_quick_reload",
+      "name": "Quick Reload",
+      "x": 67.13,
+      "y": 16.91,
+      "desc": "позволяет быстро менять палочку вставленную в рукоять оружия, а также ускоряет перезарядку арбалетов на категорию (стакается)",
+      "w": 4.82,
+      "h": 4.75
+    },
+    {
+      "id": "mg_quick_activation",
+      "name": "Quick Activation",
+      "x": 77.74,
+      "y": 11.88,
+      "desc": "позволяет активировать эффект с палочки за Swift Action",
+      "w": 5.17,
+      "h": 5.3
+    },
+    {
+      "id": "mg_spell_trigger",
+      "name": "Spell Trigger",
+      "x": 85.59,
+      "y": 11.79,
+      "desc": "дает использовать палочки магов и клериков без обычных штрафов и бросков Use Magic Device",
+      "w": 4.64,
+      "h": 4.93
+    },
+    {
+      "id": "mg_spell_trap_sense",
+      "name": "Spell-trap Sense",
+      "x": 96.2,
+      "y": 10.06,
+      "desc": "Описание для Spell-trap Sense...",
+      "w": 4.45,
+      "h": 4.76
+    },
+    {
+      "id": "mg_incendiary_proj",
+      "name": "Incendiary Projectiles",
+      "x": 56.24,
+      "y": 20.02,
+      "desc": "Описание для Incendiary Projectiles...",
+      "w": 4.83,
+      "h": 4.93
+    },
+    {
+      "id": "mg_w_and_armed",
+      "name": "W-and-armed",
+      "x": 77.65,
+      "y": 19.01,
+      "desc": "позволяет активировать палочку вместе с ударом оружием в которое оно вставлена.",
+      "w": 4.46,
+      "h": 5.12
+    },
+    {
+      "id": "mg_spell_completion",
+      "name": "Spell Completion",
+      "x": 85.77,
+      "y": 21.85,
+      "desc": "позволяет использовать также и Свитки. Для их использования человек с этим перком считиается визард 1 \\ клерик 1, а не воин.",
+      "w": 5,
+      "h": 5.48
+    },
+    {
+      "id": "mg_spell_trap_finding",
+      "name": "Spell-trap finding",
+      "x": 96.2,
+      "y": 17.28,
+      "desc": "Описание для Spell-trap finding...",
+      "w": 4.64,
+      "h": 5.12
+    },
+    {
+      "id": "mg_improved_range",
+      "name": "Improved Range",
+      "x": 56.51,
+      "y": 26.78,
+      "desc": "Описание для Improved Range...",
+      "w": 4.46,
+      "h": 4.76
+    },
+    {
+      "id": "mg_staff_mastery",
+      "name": "Staff Mastery",
+      "x": 67.04,
+      "y": 26.97,
+      "desc": "Описание для Staff Mastery...",
+      "w": 4.45,
+      "h": 4.75
+    },
+    {
+      "id": "mg_critical_spell",
+      "name": "Critical Spell Burst",
+      "x": 77.74,
+      "y": 26.69,
+      "desc": "Описание для Critical Spell Burst...",
+      "w": 4.81,
+      "h": 4.76
+    },
+    {
+      "id": "mg_collectors_reserve",
+      "name": "Collector's Reserve",
+      "x": 85.5,
+      "y": 30.99,
+      "desc": "Описание для Collector's Reserve...",
+      "w": 5,
+      "h": 4.93
+    },
+    {
+      "id": "mg_spell_trap_reflect",
+      "name": "Spell-trap Reflection",
+      "x": 96.2,
+      "y": 24.32,
+      "desc": "Описание для Spell-trap Reflection...",
+      "w": 4.81,
+      "h": 4.94
+    },
+    {
+      "id": "mg_demolition",
+      "name": "Demolition",
+      "x": 56.42,
+      "y": 34.92,
+      "desc": "Описание для Demolition...",
+      "w": 4.64,
+      "h": 4.57
+    },
+    {
+      "id": "mg_evasive_skitter",
+      "name": "Evasive Skitter",
+      "x": 67.04,
+      "y": 34.74,
+      "desc": "Описание для Evasive Skitter...",
+      "w": 4.45,
+      "h": 4.56
+    },
+    {
+      "id": "mg_wand_mastery",
+      "name": "Wand Mastery",
+      "x": 77.65,
+      "y": 34.46,
+      "desc": "Описание для Wand Mastery...",
+      "w": 4.82,
+      "h": 4.93
+    },
+    {
+      "id": "mg_counter_wand",
+      "name": "Counter-Wand",
+      "x": 93.53,
+      "y": 37.48,
+      "desc": "Описание для Counter-Wand...",
+      "w": 4.82,
+      "h": 4.93
+    },
+    {
+      "id": "mg_spell_trap_absorb",
+      "name": "Spell-trap Absorption",
+      "x": 96.29,
+      "y": 30.99,
+      "desc": "Описание для Spell-trap Absorption...",
+      "w": 4.81,
+      "h": 4.93
+    },
+    {
+      "id": "mg_siege_tech",
+      "name": "Siege Technician",
+      "x": 61.77,
+      "y": 45.52,
+      "desc": "Описание для Siege Technician...",
+      "w": 5,
+      "h": 4.94
+    },
+    {
+      "id": "mg_wand_armor",
+      "name": "Wand Armor",
+      "x": 70.69,
+      "y": 45.61,
+      "desc": "Описание для Wand Armor...",
+      "w": 4.65,
+      "h": 4.76
+    },
+    {
+      "id": "mg_forced_aim",
+      "name": "Forced Aim",
+      "x": 79.52,
+      "y": 45.8,
+      "desc": "Описание для Forced Aim...",
+      "w": 5,
+      "h": 4.75
+    },
+    {
+      "id": "mg_spell_shape",
+      "name": "Spell Shape",
+      "x": 88.09,
+      "y": 45.71,
+      "desc": "Описание для Spell Shape...",
+      "w": 4.63,
+      "h": 5.29
+    },
+    {
+      "id": "mg_maintain_capacity",
+      "name": "Maintain Capacity",
+      "x": 96.02,
+      "y": 45.8,
+      "desc": "Описание для Maintain Capacity...",
+      "w": 4.83,
+      "h": 4.75
+    }
+  ],
+  "trooper": [
+    {
+      "id": "t_weapon_aptitude",
+      "name": "Weapon Aptitude",
+      "x": 14.06,
+      "y": 53.11,
+      "desc": "позволяет использовать любые твои оружейные фиты на любом оружии через перетренировку",
+      "w": 4.82,
+      "h": 4.94
+    },
+    {
+      "id": "t_ignore_threats",
+      "name": "Ignore Theats",
+      "x": 27.43,
+      "y": 53.2,
+      "desc": "делает все опорты полученные персонажем - нелетальными",
+      "w": 4.81,
+      "h": 4.76
+    },
+    {
+      "id": "t_faster_ability",
+      "name": "Faster Ability Growth",
+      "x": 40.64,
+      "y": 53.2,
+      "desc": "дает 2 вещи: бонус характеристики 4-8-12-16-20 уровня раньше (в момент взятия перка) и способность пересчитывать количество скиллпоинтов на предыдущих уровнях если изменился интеллект",
+      "w": 5.16,
+      "h": 5.31
+    },
+    {
+      "id": "t_weapon_mastery_i",
+      "name": "Weapon Mastery I",
+      "x": 6.3,
+      "y": 63.17,
+      "desc": "дает пользоваться оружием как будто оно Masterwork (+1 circumstance bonus) и +2 на проверки trip/disarm/grapple/bullrush c этим оружием в руках.\n\nМастерворк два раза сам с собой не складывается",
+      "w": 4.63,
+      "h": 4.94
+    },
+    {
+      "id": "t_swift_swing",
+      "name": "Swift Swing",
+      "x": 16.2,
+      "y": 63.26,
+      "desc": "Описание для Swift Swing...",
+      "w": 4.63,
+      "h": 4.75
+    },
+    {
+      "id": "t_beleaguered_defence",
+      "name": "Beleaguered Defence",
+      "x": 27.26,
+      "y": 60.61,
+      "desc": "Описание для Beleaguered Defence...",
+      "w": 5.34,
+      "h": 4.75
+    },
+    {
+      "id": "t_free_spot",
+      "name": "Free Spot",
+      "x": 35.19,
+      "y": 63.35,
+      "desc": "позволяет рассмотреть прячущуюся цель за Free action вместо Move Action (это касается только целей которые прячутся специально)",
+      "w": 4.65,
+      "h": 4.75
+    },
+    {
+      "id": "t_swift_on_feet",
+      "name": "Swift on your Feet",
+      "x": 43.13,
+      "y": 60.51,
+      "desc": "Описание для Swift on your Feet...",
+      "w": 5,
+      "h": 5.3
+    },
+    {
+      "id": "t_fast_full_attack",
+      "name": "Fast Full Attack",
+      "x": 11.5,
+      "y": 72,
+      "desc": "Описание для Fast Full Attack...",
+      "w": 4.93,
+      "h": 5.55
+    },
+    {
+      "id": "t_running_dodge",
+      "name": "Running Dodge",
+      "x": 24.85,
+      "y": 71.67,
+      "desc": "Описание для Running Dodge...",
+      "w": 4.28,
+      "h": 4.75
+    },
+    {
+      "id": "t_free_listen",
+      "name": "Free Listen",
+      "x": 35.11,
+      "y": 71.76,
+      "desc": "Описание для Free Listen...",
+      "w": 4.81,
+      "h": 4.93
+    },
+    {
+      "id": "t_prone_guerilla",
+      "name": "Prone Guerilla",
+      "x": 45.9,
+      "y": 71.76,
+      "desc": "Описание для Prone Guerilla...",
+      "w": 4.43,
+      "h": 4.64
+    },
+    {
+      "id": "t_weapon_mastery_ii",
+      "name": "Weapon Mastery II",
+      "x": 3.62,
+      "y": 79.62,
+      "desc": "Описание для Weapon Mastery II...",
+      "w": 5.23,
+      "h": 5.09
+    },
+    {
+      "id": "t_long_full_attack",
+      "name": "Long Full Attack",
+      "x": 11.29,
+      "y": 79.35,
+      "desc": "Описание для Long Full Attack...",
+      "w": 5.18,
+      "h": 5.48
+    },
+    {
+      "id": "t_hilt_strike",
+      "name": "Hilt Strike",
+      "x": 17.8,
+      "y": 79.25,
+      "desc": "Описание для Hilt Strike...",
+      "w": 4.6,
+      "h": 4.54
+    },
+    {
+      "id": "t_night_vision",
+      "name": "Night Vision",
+      "x": 30.02,
+      "y": 79.25,
+      "desc": "Описание для Night Vision...",
+      "w": 4.97,
+      "h": 5.08
+    },
+    {
+      "id": "t_night_hunt",
+      "name": "Night Hunt",
+      "x": 39.03,
+      "y": 79.25,
+      "desc": "позволяет игнорировать штраф наблюдательности и скорости передвижения в темноте.",
+      "w": 4.63,
+      "h": 4.9
+    },
+    {
+      "id": "t_sense_of_cover",
+      "name": "Sense of Cover",
+      "x": 45.81,
+      "y": 79.16,
+      "desc": "Описание для Sense of Cover...",
+      "w": 4.43,
+      "h": 4.35
+    },
+    {
+      "id": "t_saving_attack",
+      "name": "Saving Attack",
+      "x": 3.53,
+      "y": 86.84,
+      "desc": "Описание для Saving Attack...",
+      "w": 4.64,
+      "h": 4.94
+    },
+    {
+      "id": "t_heavy_weaponry",
+      "name": "Heavy Weaponry",
+      "x": 17,
+      "y": 86.93,
+      "desc": "Описание для Heavy Weaponry...",
+      "w": 4.46,
+      "h": 4.94
+    },
+    {
+      "id": "t_bulwark_of_attack",
+      "name": "Bulwark of Attack",
+      "x": 24.49,
+      "y": 87.39,
+      "desc": "Описание для Bulwark of Attack...",
+      "w": 5.16,
+      "h": 5.36
+    },
+    {
+      "id": "t_combat_readiness",
+      "name": "Combat Readiness",
+      "x": 34.93,
+      "y": 87.21,
+      "desc": "Описание для Combat Readiness...",
+      "w": 5.17,
+      "h": 5.3
+    },
+    {
+      "id": "t_pain_tolerance",
+      "name": "Pain Tolerance",
+      "x": 45.63,
+      "y": 86.84,
+      "desc": "Описание для Pain Tolerance...",
+      "w": 4.81,
+      "h": 5.12
+    },
+    {
+      "id": "t_reduced_swing",
+      "name": "Reduced Swing Recoil",
+      "x": 11.65,
+      "y": 95.34,
+      "desc": "Описание для Reduced Swing Recoil...",
+      "w": 4.93,
+      "h": 4.9
+    },
+    {
+      "id": "t_weapon_reflexes",
+      "name": "Weapon Reflexes",
+      "x": 29.58,
+      "y": 95.34,
+      "desc": "Описание для Weapon Reflexes...",
+      "w": 4.97,
+      "h": 4.72
+    },
+    {
+      "id": "t_brutal_initiative",
+      "name": "Brutal Initiative",
+      "x": 37.6,
+      "y": 95.43,
+      "desc": "Описание для Brutal Initiative...",
+      "w": 5.02,
+      "h": 5.27
+    },
+    {
+      "id": "t_encouragement",
+      "name": "Encouragement",
+      "x": 45.99,
+      "y": 95.34,
+      "desc": "Описание для Encouragement...",
+      "w": 4.61,
+      "h": 4.17
+    }
+  ],
+  "ambusher": [
+    {
+      "id": "a_throw_mastery",
+      "name": "Throw Mastery I",
+      "x": 64.45,
+      "y": 53.48,
+      "desc": "дает бонус MWK (+1 circumstance) на проверки метания ножей, сюрикенов, гранат, топориков, камней и тд, а также использовать специальные опции метательного оружия без ограничений",
+      "w": 4.46,
+      "h": 4.93
+    },
+    {
+      "id": "a_free_spot",
+      "name": "Free Spot",
+      "x": 72.48,
+      "y": 53.66,
+      "desc": "позволяет рассмотреть прячущуюся цель за Free action вместо Move Action (это касается только целей которые прячутся специально)",
+      "w": 5,
+      "h": 5.11
+    },
+    {
+      "id": "a_combat_readiness",
+      "name": "Combat Readiness",
+      "x": 80.33,
+      "y": 53.57,
+      "desc": " позволяет сохранить полный АЦ при проигранной инициативе",
+      "w": 5.17,
+      "h": 5.48
+    },
+    {
+      "id": "a_crawling_evasion",
+      "name": "Crawling Evasion",
+      "x": 88.35,
+      "y": 53.57,
+      "desc": "дает опцию Evasion если персонаж лежит на полу\\на земле (не получает урона при успешном рефлексе)",
+      "w": 4.65,
+      "h": 4.93
+    },
+    {
+      "id": "a_swift_throw",
+      "name": "Swift Throw",
+      "x": 56.51,
+      "y": 62.43,
+      "desc": "Описание для Swift Throw...",
+      "w": 4.82,
+      "h": 4.94
+    },
+    {
+      "id": "a_martial_arts",
+      "name": "Martial Arts",
+      "x": 64.54,
+      "y": 62.34,
+      "desc": "дает персонажу 4 уровня прогрессии Flurry of Blows и мод. мудрости в АЦ если без доспехов.",
+      "w": 4.64,
+      "h": 5.12
+    },
+    {
+      "id": "a_swift_on_feet",
+      "name": "Swift on your Feet",
+      "x": 72.39,
+      "y": 62.25,
+      "desc": " позволяет встать на ноги за Swift action, что не провоцирует опорту",
+      "w": 4.46,
+      "h": 4.94
+    },
+    {
+      "id": "a_bulwark_of_attack",
+      "name": "Bulwark of Attack",
+      "x": 80.42,
+      "y": 62.25,
+      "desc": "позволяет применить твой бросок атаки (сила+бба+чары+разбег и тд) вместо АЦ против выбранного врага. Например если ты летишь на чувака и атакуешь его по 24, то против него у тебя АЦ 24 (или свой если больше)",
+      "w": 4.47,
+      "h": 4.35
+    },
+    {
+      "id": "a_free_listen",
+      "name": "Free Listen",
+      "x": 88.35,
+      "y": 62.16,
+      "desc": "Описание для Free Listen...",
+      "w": 4.29,
+      "h": 4.94
+    },
+    {
+      "id": "a_night_hunt",
+      "name": "Night Hunt",
+      "x": 96.29,
+      "y": 59.6,
+      "desc": "позволяет игнорировать штраф наблюдательности и скорости передвижения в темноте.",
+      "w": 4.46,
+      "h": 4.94
+    },
+    {
+      "id": "a_swift_unarmed",
+      "name": "Swift Unarmed Strike",
+      "x": 56.69,
+      "y": 70.02,
+      "desc": "Описание для Swift Unarmed Strike...",
+      "w": 4.46,
+      "h": 4.76
+    },
+    {
+      "id": "a_martial_mastery",
+      "name": "Martial Mastery I",
+      "x": 64.45,
+      "y": 70.2,
+      "desc": "дает бонус  MWK (+1 circumstance) на проверки атаки руками и ногами, а также бонус +2 на trip/grapple/bullrush/disarm пока руки свободны",
+      "w": 4.64,
+      "h": 4.76
+    },
+    {
+      "id": "a_quick_hiding",
+      "name": "Quick Hiding Step",
+      "x": 72.57,
+      "y": 70.11,
+      "desc": "позволяет бегать в хайде на полной скорости (без перка скорость 50%)",
+      "w": 4.45,
+      "h": 4.58
+    },
+    {
+      "id": "a_running_dodge",
+      "name": "Running Dodge",
+      "x": 80.51,
+      "y": 69.93,
+      "desc": "убирает штраф -2 к АЦ при беге",
+      "w": 4.45,
+      "h": 4.39
+    },
+    {
+      "id": "a_silent_dash",
+      "name": "Silent Dash",
+      "x": 88.18,
+      "y": 70.02,
+      "desc": "Описание для Silent Dash...",
+      "w": 4.63,
+      "h": 4.76
+    },
+    {
+      "id": "a_night_vision",
+      "name": "Night Vision",
+      "x": 96.11,
+      "y": 67.28,
+      "desc": "Описание для Night Vision...",
+      "w": 4.65,
+      "h": 5.12
+    },
+    {
+      "id": "a_improved_range",
+      "name": "Improved Range",
+      "x": 56.51,
+      "y": 78.98,
+      "desc": "Описание для Improved Range...",
+      "w": 4.82,
+      "h": 4.57
+    },
+    {
+      "id": "a_faster_ability",
+      "name": "Faster Ability Growth",
+      "x": 66.86,
+      "y": 78.71,
+      "desc": "Описание для Faster Ability Growth...",
+      "w": 4.46,
+      "h": 4.74
+    },
+    {
+      "id": "a_lone_wolf",
+      "name": "Lone Wolf",
+      "x": 80.42,
+      "y": 77.61,
+      "desc": "позволяет делать реролл одного любого кубика (д4-6-8-10-12-20) раз в раунд, пока рядом с тобой нет союзников в радиусе 20 футов (4 клеток)",
+      "w": 4.45,
+      "h": 5.12
+    },
+    {
+      "id": "a_distracting_attack",
+      "name": "Distracting Attack",
+      "x": 96.2,
+      "y": 75.32,
+      "desc": "Описание для Distracting Attack...",
+      "w": 4.47,
+      "h": 4.58
+    },
+    {
+      "id": "a_brutal_initiative",
+      "name": "Brutal Initiative",
+      "x": 76.22,
+      "y": 85.84,
+      "desc": "Описание для Brutal Initiative...",
+      "w": 4.65,
+      "h": 4.93
+    },
+    {
+      "id": "a_critical_touch",
+      "name": "Critical Touch",
+      "x": 84.7,
+      "y": 85.56,
+      "desc": "Описание для Critical Touch...",
+      "w": 4.85,
+      "h": 4.96
+    },
+    {
+      "id": "a_ambush",
+      "name": "Ambush",
+      "x": 90.94,
+      "y": 83.64,
+      "desc": "Описание для Ambush...",
+      "w": 4.64,
+      "h": 4.76
+    },
+    {
+      "id": "a_heavy_weaponry",
+      "name": "Heavy Weaponry",
+      "x": 61.95,
+      "y": 95.34,
+      "desc": "Описание для Heavy Weaponry...",
+      "w": 5,
+      "h": 5.31
+    },
+    {
+      "id": "a_beleaguered_defence",
+      "name": "Beleaguered Defence",
+      "x": 72.92,
+      "y": 92.14,
+      "desc": "Описание для Beleaguered Defence...",
+      "w": 5,
+      "h": 4.93
+    },
+    {
+      "id": "a_berserker_rage",
+      "name": "Berserker Rage",
+      "x": 84.52,
+      "y": 95.34,
+      "desc": "Описание для Berserker Rage...",
+      "w": 4.46,
+      "h": 5.12
+    },
+    {
+      "id": "a_evasive_skitter",
+      "name": "Evasive Skitter",
+      "x": 96.2,
+      "y": 91.87,
+      "desc": "Описание для Evasive Skitter...",
+      "w": 5,
+      "h": 4.57
+    }
+  ]
+}
+    </script>
+
+    <script>
+        const LOCAL_STORAGE_KEY = 'skill_tree_perks_data_v2';
+        const LEARNED_STORAGE_KEY = 'skill_tree_learned_skills_v2'; // Новый ключ для выученных навыков
+        
+        let perksData = {};
+        let learnedSkills = new Set(); // Сет для хранения id выученных перков
+        
+        const tooltip = document.getElementById('custom-tooltip');
+        const tooltipTitle = document.getElementById('tooltip-title');
+        const tooltipDesc = document.getElementById('tooltip-desc');
+        const hitboxesLayer = document.getElementById('hitboxes-layer');
+        const mapContainer = document.getElementById('map-container');
+        
+        let currentMode = 'view';
+        
+        // Переменные состояния для Drag & Drop и Resize
+        let draggedElement = null;
+        let resizingElement = null;
+        let selectedPerkId = null;
+        let selectedCategory = null;
+
+        // Элементы формы
+        const formPanel = document.getElementById('perk-editor-form');
+        const noSelectionHint = document.getElementById('no-selection-hint');
+        const inpName = document.getElementById('inp-name');
+        const inpDesc = document.getElementById('inp-desc');
+        const inpX = document.getElementById('inp-x');
+        const inpY = document.getElementById('inp-y');
+        const inpW = document.getElementById('inp-w');
+        const inpH = document.getElementById('inp-h');
+        const titleLabel = document.getElementById('selected-perk-title');
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            renderHitboxes();
+            setupGlobalEvents();
+        });
+
+        // Загрузка данных: LocalStorage или Бэкап
+        function loadData() {
+            // Загрузка карты
+            const savedData = localStorage.getItem(LOCAL_STORAGE_KEY);
+            if (savedData) {
+                try {
+                    perksData = JSON.parse(savedData);
+                    console.log("Данные успешно загружены из LocalStorage браузера.");
+                } catch (e) {
+                    console.error("Ошибка чтения из LocalStorage, загружаем оригинал:", e);
+                    loadBackupJson();
+                }
+            } else {
+                loadBackupJson();
+            }
+
+            // Загрузка выученных скилов
+            const savedLearned = localStorage.getItem(LEARNED_STORAGE_KEY);
+            if (savedLearned) {
+                try {
+                    learnedSkills = new Set(JSON.parse(savedLearned));
+                } catch(e) {
+                    console.error("Ошибка чтения выученных перков:", e);
+                    learnedSkills = new Set();
+                }
+            }
+        }
+
+        function loadBackupJson() {
+            const jsonText = document.getElementById('perks-initial-json').textContent;
+            perksData = JSON.parse(jsonText);
+            console.log("Загружена изначальная встроенная версия JSON.");
+        }
+
+        function saveAndRefresh() {
+            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(perksData));
+            exportJSONText();
+        }
+
+        function resetToDefault() {
+            if (confirm("Вы уверены, что хотите сбросить все внесенные изменения, размеры, тексты и выученные навыки к исходному состоянию?")) {
+                localStorage.removeItem(LOCAL_STORAGE_KEY);
+                localStorage.removeItem(LEARNED_STORAGE_KEY);
+                loadBackupJson();
+                learnedSkills.clear();
+                selectedPerkId = null;
+                selectedCategory = null;
+                formPanel.style.display = 'none';
+                noSelectionHint.style.display = 'block';
+                renderHitboxes();
+                exportJSONText();
+                alert("Все данные сброшены к исходным.");
+            }
+        }
+
+        // Отрисовка интерактивных областей
+        function renderHitboxes() {
+            hitboxesLayer.innerHTML = '';
+            
+            Object.keys(perksData).forEach(category => {
+                perksData[category].forEach(perk => {
+                    const box = document.createElement('div');
+                    box.className = 'perk-hitbox';
+                    
+                    // Применяем кастомные размеры и координаты
+                    box.style.left = perk.x + '%';
+                    box.style.top = perk.y + '%';
+                    box.style.width = (perk.w || 3.5) + '%';
+                    box.style.height = (perk.h || 3.5) + '%';
+                    
+                    box.setAttribute('data-id', perk.id);
+                    box.setAttribute('data-category', category);
+
+                    // Проверяем калибровку
+                    if (currentMode === 'edit' && selectedPerkId === perk.id) {
+                        box.classList.add('selected');
+                    }
+
+                    // Проверяем, выучен ли перк
+                    if (learnedSkills.has(perk.id)) {
+                        box.classList.add('learned');
+                    }
+
+                    // Синий маркер изменения размера для режима калибровки
+                    const handle = document.createElement('div');
+                    handle.className = 'resize-handle';
+                    box.appendChild(handle);
+
+                    // --- СОБЫТИЯ МЫШИ ДЛЯ РЕЖИМА ПРОСМОТРА ---
+                    box.addEventListener('mouseenter', () => {
+                        if (currentMode === 'view') {
+                            tooltipTitle.textContent = perk.name;
+                            tooltipDesc.textContent = perk.desc || 'Описание отсутствует.';
+                            tooltip.classList.add('visible');
+                        }
+                    });
+
+                    box.addEventListener('mouseleave', () => {
+                        if (currentMode === 'view') {
+                            tooltip.classList.remove('visible');
+                        }
+                    });
+
+                    // Клик для переключения статуса «выучено» в режиме просмотра
+                    box.addEventListener('click', () => {
+                        if (currentMode !== 'view') return;
+                        
+                        if (learnedSkills.has(perk.id)) {
+                            learnedSkills.delete(perk.id);
+                            box.classList.remove('learned');
+                        } else {
+                            learnedSkills.add(perk.id);
+                            box.classList.add('learned');
+                        }
+                        // Сохраняем состояние выученных веток
+                        localStorage.setItem(LEARNED_STORAGE_KEY, JSON.stringify([...learnedSkills]));
+                    });
+
+                    // --- СОБЫТИЯ МЫШИ ДЛЯ РЕЖИМА КАЛИБРОВКИ ---
+                    box.addEventListener('mousedown', (e) => {
+                        if (currentMode !== 'edit') return;
+                        
+                        e.stopPropagation();
+                        selectPerk(perk.id, category, box);
+
+                        if (e.target.classList.contains('resize-handle')) {
+                            resizingElement = box;
+                        } else {
+                            draggedElement = box;
+                        }
+                    });
+
+                    hitboxesLayer.appendChild(box);
+                });
+            });
+        }
+
+        // Выбор конкретного перка для редактирования
+        function selectPerk(id, category, element) {
+            selectedPerkId = id;
+            selectedCategory = category;
+            
+            // Сброс старого выделения в DOM
+            document.querySelectorAll('.perk-hitbox').forEach(el => el.classList.remove('selected'));
+            if (element) element.classList.add('selected');
+
+            const perk = perksData[category].find(p => p.id === id);
+            if (perk) {
+                noSelectionHint.style.display = 'none';
+                formPanel.style.display = 'block';
+                
+                titleLabel.textContent = `Выбран перк: [${category.toUpperCase()}]`;
+                inpName.value = perk.name;
+                inpDesc.value = perk.desc || '';
+                inpX.value = perk.x;
+                inpY.value = perk.y;
+                inpW.value = perk.w || 3.5;
+                inpH.value = perk.h || 3.5;
+            }
+        }
+
+        // Синхронизация изменений из полей ввода формы в объект перка
+        function updateSelectedPerkData() {
+            if (!selectedPerkId || !selectedCategory) return;
+            
+            const perk = perksData[selectedCategory].find(p => p.id === selectedPerkId);
+            const box = document.querySelector(`.perk-hitbox[data-id="${selectedPerkId}"]`);
+            
+            if (perk && box) {
+                perk.name = inpName.value;
+                perk.desc = inpDesc.value;
+                perk.x = parseFloat(inpX.value) || 0;
+                perk.y = parseFloat(inpY.value) || 0;
+                perk.w = parseFloat(inpW.value) || 1;
+                perk.h = parseFloat(inpH.value) || 1;
+
+                // Обновляем внешний вид на лету
+                box.style.left = perk.x + '%';
+                box.style.top = perk.y + '%';
+                box.style.width = perk.w + '%';
+                box.style.height = perk.h + '%';
+
+                saveAndRefresh();
+            }
+        }
+
+        // Глобальные события для мыши (перетаскивание и ресайз по всей карте)
+        function setupGlobalEvents() {
+            // Движение мыши для тултипа и калибровки
+            document.addEventListener('mousemove', (e) => {
+                // 1. Позиционирование тултипа в режиме просмотра
+                if (currentMode === 'view' && tooltip.classList.contains('visible')) {
+                    const offsetWindowX = window.innerWidth - e.clientX;
+                    const offsetWindowY = window.innerHeight - e.clientY;
+                    
+                    let left = e.clientX + 15;
+                    let top = e.clientY + 15;
+                    
+                    if (offsetWindowX < 300) left = e.clientX - tooltip.offsetWidth - 15;
+                    if (offsetWindowY < 150) top = e.clientY - tooltip.offsetHeight - 15;
+
+                    tooltip.style.left = left + 'px';
+                    tooltip.style.top = top + 'px';
+                    return;
+                }
+
+                // 2. Логика Перемещения (Drag & Drop) центра области в режиме калибровки
+                if (currentMode === 'edit' && draggedElement) {
+                    const rect = mapContainer.getBoundingClientRect();
+                    const xPercent = ((e.clientX - rect.left) / rect.width) * 100;
+                    const yPercent = ((e.clientY - rect.top) / rect.height) * 100;
+
+                    const cleanX = parseFloat(Math.max(0, Math.min(100, xPercent)).toFixed(2));
+                    const cleanY = parseFloat(Math.max(0, Math.min(100, yPercent)).toFixed(2));
+
+                    draggedElement.style.left = cleanX + '%';
+                    draggedElement.style.top = cleanY + '%';
+
+                    const perk = perksData[selectedCategory].find(p => p.id === selectedPerkId);
+                    if (perk) {
+                        perk.x = cleanX;
+                        perk.y = cleanY;
+                        inpX.value = cleanX;
+                        inpY.value = cleanY;
+                    }
+                    saveAndRefresh();
+                }
+
+                // 3. Логика Изменения размера (Resize) в режиме калибровки
+                if (currentMode === 'edit' && resizingElement) {
+                    const rect = mapContainer.getBoundingClientRect();
+                    const mouseXPercent = ((e.clientX - rect.left) / rect.width) * 100;
+                    const mouseYPercent = ((e.clientY - rect.top) / rect.height) * 100;
+
+                    const perk = perksData[selectedCategory].find(p => p.id === selectedPerkId);
+                    if (perk) {
+                        // Так как у нас transform: translate(-50%, -50%), координата X/Y - это точный центр.
+                        const halfW = mouseXPercent - perk.x;
+                        const halfH = mouseYPercent - perk.y;
+                        
+                        // Вычисляем полную ширину и высоту (минимум 0.5%)
+                        const newW = parseFloat(Math.max(0.5, halfW * 2).toFixed(2));
+                        const newH = parseFloat(Math.max(0.5, halfH * 2).toFixed(2));
+
+                        perk.w = newW;
+                        perk.h = newH;
+                        
+                        resizingElement.style.width = newW + '%';
+                        resizingElement.style.height = newH + '%';
+                        
+                        inpW.value = newW;
+                        inpH.value = newH;
+                    }
+                    saveAndRefresh();
+                }
+            });
+
+            // Отпускание кнопки мыши
+            document.addEventListener('mouseup', () => {
+                draggedElement = null;
+                resizingElement = null;
+            });
+        }
+
+        // Переключение режимов работы страницы
+        function setMode(mode) {
+            currentMode = mode;
+            document.body.className = 'mode-' + mode;
+            
+            document.getElementById('btn-view').classList.toggle('active', mode === 'view');
+            document.getElementById('btn-edit').classList.toggle('active', mode === 'edit');
+            
+            document.getElementById('editor-panel').style.display = mode === 'edit' ? 'block' : 'none';
+            
+            if (mode === 'view') {
+                tooltip.classList.remove('visible');
+            } else {
+                exportJSONText();
+                // Если какой-то перк уже был выбран, подгрузим его форму
+                if (selectedPerkId) {
+                    const activeBox = document.querySelector(`.perk-hitbox[data-id="${selectedPerkId}"]`);
+                    selectPerk(selectedPerkId, selectedCategory, activeBox);
+                }
+            }
+        }
+
+        // Вывод актуального JSON в текстовое поле
+        function exportJSONText() {
+            document.getElementById('json-output').value = JSON.stringify(perksData, null, 2);
+        }
+
+        // Быстрое копирование
+        function copyJSONToClipboard() {
+            const copyText = document.getElementById('json-output');
+            copyText.select();
+            document.execCommand('copy');
+            alert('JSON успешно скопирован в буфер обмена! Вы можете вставить его в ваш текстовый файл.');
+        }
+    </script>
+</body>
+</html>
