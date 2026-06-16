@@ -324,6 +324,29 @@
             margin-bottom: 10px;
             font-size: 14px;
         }
+
+        /* Адаптивный дизайн для мобильных устройств и планшетов */
+        @media (max-width: 1200px) {
+            #learned-sidebar {
+                position: relative;
+                top: auto;
+                left: auto;
+                bottom: auto;
+                width: 95vw;
+                margin: 10px auto 30px auto;
+                box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            }
+
+            #editor-panel {
+                position: relative;
+                top: auto;
+                right: auto;
+                bottom: auto;
+                width: 95vw;
+                margin: 10px auto 30px auto;
+                box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            }
+        }
     </style>
 </head>
 <body class="mode-view">
@@ -946,7 +969,7 @@
     "icon_location": [
       { "x": 34.93, "y": 87.21, "w": 5.17, "h": 5.3 },
       { "x": 80.33, "y": 53.57, "w": 5.17, "h": 5.48 }
-    ]
+                ]
   },
   {
     "id": "pain_tolerance",
@@ -1448,14 +1471,14 @@
             document.getElementById('btn-view').classList.toggle('active', mode === 'view');
             document.getElementById('btn-edit').classList.toggle('active', mode === 'edit');
             
-            document.getElementById('editor-panel').style.display = mode === 'edit' ? 'block' : 'none';
-            
             if (mode === 'view') {
+                document.getElementById('editor-panel').style.display = 'none';
                 tooltip.classList.remove('visible');
                 updateLearnedSidebar();
             } else {
                 // Прячем левую панель в режиме редактора, чтобы освободить место
                 document.getElementById('learned-sidebar').style.display = 'none';
+                document.getElementById('editor-panel').style.display = 'block';
                 exportJSONText();
                 
                 // Если перк выбран, подгружаем его форму
